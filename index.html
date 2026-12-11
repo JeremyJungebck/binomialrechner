@@ -12,335 +12,365 @@
 }
 
 body {
+    margin: 0;
+    padding: 20px;
     font-family: Arial, sans-serif;
     background: #101827;
-    color: white;
-    margin: 0;
-    padding: 25px 15px;
+    color: #f1f5f9;
 }
 
 .container {
-    max-width: 600px;
+    max-width: 700px;
     margin: auto;
-    background: #1d293b;
+    background: #1e293b;
     padding: 25px;
     border-radius: 16px;
 }
 
 h1 {
     text-align: center;
-    margin-top: 5px;
+    color: #60a5fa;
 }
 
-.subtitle {
-    text-align: center;
-    color: #aab8ca;
-    margin-bottom: 30px;
+.description {
+    color: #cbd5e1;
+    line-height: 1.5;
 }
 
 label {
     display: block;
     margin-top: 18px;
     margin-bottom: 7px;
-    color: #cbd5e1;
+    font-weight: bold;
 }
 
 input {
     width: 100%;
     padding: 13px;
+    font-size: 18px;
     border-radius: 8px;
     border: 1px solid #475569;
-    background: #111c2c;
+    background: #0f172a;
     color: white;
-    font-size: 17px;
 }
 
 button {
     width: 100%;
     padding: 15px;
     margin-top: 25px;
-    background: #2878e5;
-    color: white;
     border: none;
-    border-radius: 9px;
-    font-size: 17px;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-size: 18px;
     font-weight: bold;
     cursor: pointer;
 }
 
-button:hover {
-    background: #1764ca;
+button:active {
+    background: #1d4ed8;
 }
 
 .result {
     margin-top: 25px;
     padding: 18px;
-    background: #111c2c;
+    background: #0f172a;
     border-radius: 10px;
-    display: none;
-}
-
-.result h2 {
-    color: #60a5fa;
-}
-
-.value {
-    font-size: 22px;
-    font-weight: bold;
-    margin: 8px 0 18px;
-}
-
-.info {
-    color: #aab8ca;
-    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
 }
 
 .error {
-    color: #fb7185;
-    margin-top: 15px;
+    color: #f87171;
+}
+
+.success {
+    color: #4ade80;
+}
+
+.small {
+    font-size: 13px;
+    color: #94a3b8;
 }
 
 hr {
     border: 0;
-    border-top: 1px solid #334155;
-    margin: 20px 0;
+    border-top: 1px solid #475569;
+    margin: 18px 0;
 }
 </style>
 </head>
 
 <body>
-
 <div class="container">
 
 <h1>Binomialrechner</h1>
-<p class="subtitle">Berechnung zweiseitiger Hypothesentests</p>
 
-<label>Anzahl der Versuche (n)</label>
-<input id="n" type="number" value="100" min="1" max="500" step="1">
+<p class="description">
+Berechnung der kritischen Grenzen eines zweiseitigen
+Binomialtests und Suche nach einem passenden Verhältnis
+der Ablehnungsbereiche.
+</p>
 
-<label>Signifikanzniveau (α)</label>
+<label for="n">Anzahl der Versuche (n)</label>
+<input id="n" type="number" value="100" min="1" max="1000" step="1">
+
+<label for="alpha">Signifikanzniveau (α)</label>
 <input id="alpha" type="number" value="0.05" min="0.000001" max="0.99" step="any">
 
-<label>Verhältnis der Ablehnungsbereiche (links : rechts)</label>
-<input id="ratio" type="number" value="3" min="0.01" step="any">
+<label for="ratio">Verhältnis links : rechts</label>
+<input id="ratio" type="number" value="3" min="0.000001" step="any">
 
-<label>Genauigkeit der p-Suche</label>
+<label for="precision">Suchgenauigkeit</label>
 <input id="precision" type="number" value="1000" min="10" max="100000" step="1">
 
-<button onclick="berechnen()">Berechnung starten</button>
-
-<div id="error" class="error"></div>
+<button id="calculate">Berechnung starten</button>
 
 <div id="result" class="result">
-
-<h2>Ergebnis</h2>
-
-<p>Gefundener p-Wert</p>
-<div class="value" id="pResult"></div>
-
-<hr>
-
-<h3>Signifikanzniveau</h3>
-<p id="alphaResult"></p>
-
-<hr>
-
-<h3>Linker Ablehnungsbereich</h3>
-<div class="value" id="leftResult"></div>
-<p id="leftSize"></p>
-<p class="info" id="leftProbability"></p>
-
-<hr>
-
-<h3>Rechter Ablehnungsbereich</h3>
-<div class="value" id="rightResult"></div>
-<p id="rightSize"></p>
-<p class="info" id="rightProbability"></p>
-
-<hr>
-
-<h3>Vergleich</h3>
-<div class="value" id="comparison"></div>
-
+Die Ergebnisse erscheinen hier.
 </div>
+
+<p class="small">
+Bei einem zweiseitigen Test wird α automatisch halbiert.
+Die Suche prüft p-Werte zwischen 0 und 1.
+</p>
+
 </div>
 
 <script>
+"use strict";
 
-// Berechnet alle Einzelwahrscheinlichkeiten
-function binomialPDF(n, p) {
+// Logarithmus der Fakultät vorberechnen
+function createLogFactorials(n) {
+    const values = [0];
 
-    let probabilities = [];
+    for (let i = 1; i <= n; i++) {
+        values[i] = values[i - 1] + Math.log(i);
+    }
+
+    return values;
+}
+
+
+// Binomialverteilung berechnen
+function binomialDistribution(n, p, logFact) {
+    const probabilities = new Array(n + 1);
     let sum = 0;
-    let logChoose = 0;
 
     for (let k = 0; k <= n; k++) {
+        const logCombination =
+            logFact[n] - logFact[k] - logFact[n - k];
 
-        if (k > 0) {
-            logChoose += Math.log(n - k + 1) - Math.log(k);
-        }
-
-        let logProbability =
-            logChoose +
+        const logProbability =
+            logCombination +
             k * Math.log(p) +
             (n - k) * Math.log1p(-p);
 
-        let probability = Math.exp(logProbability);
-
-        probabilities.push(probability);
-        sum += probability;
+        probabilities[k] = Math.exp(logProbability);
+        sum += probabilities[k];
     }
 
     // Kleine Rundungsfehler ausgleichen
-    return probabilities.map(x => x / sum);
+    for (let k = 0; k <= n; k++) {
+        probabilities[k] /= sum;
+    }
+
+    return probabilities;
 }
 
 
-// Berechnet die kumulierte Wahrscheinlichkeit
-function binomialCDF(probabilities) {
+// Kritische Grenzen und Wahrscheinlichkeiten bestimmen
+function calculateLimits(n, p, alphaHalf, logFact) {
+    const probabilities = binomialDistribution(n, p, logFact);
 
-    let cdf = [];
+    const cdf = new Array(n + 1);
+    const suffix = new Array(n + 1);
+
     let sum = 0;
 
-    for (let k = 0; k < probabilities.length; k++) {
+    for (let k = 0; k <= n; k++) {
         sum += probabilities[k];
-        cdf.push(sum);
+        cdf[k] = sum;
     }
 
-    return cdf;
-}
+    sum = 0;
 
+    for (let k = n; k >= 0; k--) {
+        sum += probabilities[k];
+        suffix[k] = sum;
+    }
 
-// Sucht den linken Ablehnungsbereich
-function links(cdf, alphaHalf) {
+    // Größtes L mit P(X <= L) <= alpha/2
+    let L = -1;
 
-    for (let g = 0; g < cdf.length; g++) {
-
-        if (cdf[g] >= alphaHalf) {
-            return g;
+    for (let k = 0; k <= n; k++) {
+        if (cdf[k] <= alphaHalf + 1e-12) {
+            L = k;
+        } else {
+            break;
         }
     }
 
-    return null;
-}
+    // Kleinstes U mit P(X >= U) <= alpha/2
+    let U = n + 1;
 
-
-// Sucht den rechten Ablehnungsbereich
-function rechts(cdf, alphaHalf) {
-
-    for (let g = 0; g < cdf.length; g++) {
-
-        if (cdf[g] >= 1 - alphaHalf) {
-            return g + 1;
+    for (let k = 0; k <= n; k++) {
+        if (suffix[k] <= alphaHalf + 1e-12) {
+            U = k;
+            break;
         }
     }
 
-    return null;
+    const leftCount = L + 1;
+    const rightCount = n - U + 1;
+
+    const leftProbability = L >= 0 ? cdf[L] : 0;
+    const rightProbability = U <= n ? suffix[U] : 0;
+
+    return {
+        L,
+        U,
+        leftCount,
+        rightCount,
+        leftProbability,
+        rightProbability
+    };
 }
 
 
-// Hauptfunktion
-function berechnen() {
+// Hauptberechnung
+function calculate() {
+    const result = document.getElementById("result");
 
+    // Werte bei jedem Klick neu einlesen
     const n = Number(document.getElementById("n").value);
     const alpha = Number(document.getElementById("alpha").value);
     const ratio = Number(document.getElementById("ratio").value);
     const precision = Number(document.getElementById("precision").value);
 
-    const error = document.getElementById("error");
-    const result = document.getElementById("result");
-
-    error.textContent = "";
-    result.style.display = "none";
-
-    if (!Number.isInteger(n) || n < 1 || n > 500 ||
+    // Eingaben überprüfen
+    if (
+        !Number.isInteger(n) || n < 1 || n > 1000 ||
         !Number.isFinite(alpha) || alpha <= 0 || alpha >= 1 ||
         !Number.isFinite(ratio) || ratio <= 0 ||
         !Number.isInteger(precision) ||
-        precision < 10 || precision > 100000) {
-
-        error.textContent = "Bitte überprüfe deine Eingaben.";
+        precision < 10 || precision > 100000
+    ) {
+        result.innerHTML =
+            '<span class="error">Bitte überprüfe deine Eingaben. ' +
+            'n muss zwischen 1 und 1000 liegen, α zwischen 0 und 1, ' +
+            'das Verhältnis muss positiv und die Genauigkeit eine ' +
+            'ganze Zahl zwischen 10 und 100000 sein.</span>';
         return;
     }
 
-    // Signifikanzniveau halbieren
     const alphaHalf = alpha / 2;
+    const logFact = createLogFactorials(n);
 
-    let found = false;
+    let matches = [];
+    let bestMatch = null;
+    let smallestDifference = Infinity;
 
+    // Alle p-Werte durchgehen
     for (let i = 1; i < precision; i++) {
+        const p = i / precision;
 
-        let p = i / precision;
+        const limits = calculateLimits(
+            n, p, alphaHalf, logFact
+        );
 
-        let probabilities = binomialPDF(n, p);
-        let cdf = binomialCDF(probabilities);
+        const left = limits.leftCount;
+        const right = limits.rightCount;
 
-        let g1 = links(cdf, alphaHalf);
-        let g2 = rechts(cdf, alphaHalf);
+        const difference = Math.abs(left - ratio * right);
 
-        if (g1 === null || g2 === null) {
-            continue;
+        if (difference < smallestDifference) {
+            smallestDifference = difference;
+
+            bestMatch = {
+                p,
+                ...limits,
+                difference
+            };
         }
 
-        // Größe der Ablehnungsbereiche
-        let leftCount = g1;
-        let rightCount = n + 1 - g2;
-
-        if (Math.abs(leftCount - ratio * rightCount) < 1e-9) {
-
-            found = true;
-
-            // Wahrscheinlichkeiten der Ablehnungsbereiche
-            let leftProbability = g1 > 0 ? cdf[g1 - 1] : 0;
-
-            let rightProbability = 0;
-            for (let k = g2; k <= n; k++) {
-                rightProbability += probabilities[k];
-            }
-
-            document.getElementById("pResult").textContent =
-                p.toFixed(6);
-
-            document.getElementById("alphaResult").textContent =
-                "α = " + alpha + " | α/2 = " + alphaHalf;
-
-            document.getElementById("leftResult").textContent =
-                g1 === 0 ? "Leer" : "0 ≤ X ≤ " + (g1 - 1);
-
-            document.getElementById("leftSize").textContent =
-                "Anzahl: " + leftCount;
-
-            document.getElementById("leftProbability").textContent =
-                "Tatsächliche Wahrscheinlichkeit: " +
-                (leftProbability * 100).toFixed(4) + " %";
-
-            document.getElementById("rightResult").textContent =
-                g2 > n ? "Leer" : g2 + " ≤ X ≤ " + n;
-
-            document.getElementById("rightSize").textContent =
-                "Anzahl: " + rightCount;
-
-            document.getElementById("rightProbability").textContent =
-                "Tatsächliche Wahrscheinlichkeit: " +
-                (rightProbability * 100).toFixed(4) + " %";
-
-            document.getElementById("comparison").textContent =
-                leftCount + " : " + rightCount;
-
-            result.style.display = "block";
-
-            break;
+        // Verhältnis der Anzahl der möglichen Ergebnisse prüfen
+        if (
+            right > 0 &&
+            Math.abs(left - ratio * right) < 1e-9
+        ) {
+            matches.push({
+                p,
+                ...limits
+            });
         }
     }
 
-    if (!found) {
-        error.textContent =
-            "Kein passender p-Wert gefunden. " +
-            "Erhöhe die Genauigkeit oder überprüfe das Verhältnis.";
+    let html = `
+        <h2>Ergebnis</h2>
+        <p>n: <b>${n}</b></p>
+        <p>α: <b>${alpha}</b></p>
+        <p>α/2: <b>${alphaHalf}</b></p>
+        <p>Gesuchtes Verhältnis: <b>${ratio} : 1</b></p>
+        <hr>
+    `;
+
+    if (matches.length > 0) {
+        html += `
+            <p class="success">
+                ${matches.length} passende Lösung(en) gefunden!
+            </p>
+        `;
+
+        matches.slice(0, 100).forEach(match => {
+            html += `
+                <hr>
+                <p><b>p = ${match.p.toFixed(6)}</b></p>
+                <p>Linker Ablehnungsbereich: X ≤ ${match.L}</p>
+                <p>Rechter Ablehnungsbereich: X ≥ ${match.U}</p>
+                <p>Anzahl links: ${match.leftCount}</p>
+                <p>Anzahl rechts: ${match.rightCount}</p>
+                <p>Tatsächliche Wahrscheinlichkeit links:
+                   ${(match.leftProbability * 100).toFixed(5)} %</p>
+                <p>Tatsächliche Wahrscheinlichkeit rechts:
+                   ${(match.rightProbability * 100).toFixed(5)} %</p>
+            `;
+        });
+
+        if (matches.length > 100) {
+            html += `<p>Es werden nur die ersten 100 Lösungen angezeigt.</p>`;
+        }
+
+    } else {
+        html += `
+            <p class="error">
+                Kein exakter Treffer bei dieser Suchgenauigkeit gefunden.
+            </p>
+        `;
+
+        if (bestMatch) {
+            html += `
+                <hr>
+                <h3>Nächstgelegener Treffer</h3>
+                <p>p: <b>${bestMatch.p.toFixed(6)}</b></p>
+                <p>Linker Ablehnungsbereich: X ≤ ${bestMatch.L}</p>
+                <p>Rechter Ablehnungsbereich: X ≥ ${bestMatch.U}</p>
+                <p>Anzahl links: ${bestMatch.leftCount}</p>
+                <p>Anzahl rechts: ${bestMatch.rightCount}</p>
+                <p>Abweichung vom gewünschten Verhältnis:
+                   ${bestMatch.difference.toFixed(6)}</p>
+            `;
+        }
     }
+
+    result.innerHTML = html;
 }
 
-</script>
 
+// Button verbinden
+document.getElementById("calculate")
+    .addEventListener("click", calculate);
+
+</script>
 </body>
 </html>
